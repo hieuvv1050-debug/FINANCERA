@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Folio — Quản Lý Tài Chính & Sách Lược Đầu Tư</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+/* ============================================
+   DESIGN TOKENS - DARK FINANCIAL THEME
+   ============================================ */
+:root {
+  --bg: #0B1121;
+  --bg-elevated: #151D30;
+  --bg-subtle: #1E293B;
+  --bg-hover: #27364D;
+  --border: #2A3B59;
+  --border-strong: #3B527A;
+  --text: #F8FAFC;
+  --text-secondary: #CBD5E1;
+  --text-muted: #94A3B8;
+  --text-faint: #64748B;
+  --accent: #3B82F6;
+  --accent-soft: #1D4ED8;
+  
+  --positive: #10B981;
+  --positive-bg: rgba(16, 185, 129, 0.15);
+  --negative: #EF4444;
+  --negative-bg: rgba(239, 68, 68, 0.15);
+  --warning: #F59E0B;
+  --warning-bg: rgba(245, 158, 11, 0.15);
+
+  --chart-stocks: #3B82F6;
+  --chart-savings: #10B981;
+  --chart-cash: #64748B;
+  --chart-gold: #F59E0B;
+  --chart-usd: #A855F7;
+
+  --shadow-sm: 0 1px 2px rgba(0,0,0,.3);
+  --shadow: 0 4px 6px -1px rgba(0,0,0,.3);
+  --shadow-lg: 0 10px 25px -3px rgba(0,0,0,.5);
+  --radius: 10px;
+  --radius-lg: 16px;
+  --radius-sm: 6px;
+  
+  --font-sans: 'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  font-family: var(--font-sans);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+button, input, select, textarea { font-family: inherit; font-size: inherit; color: inherit; }
+button { cursor: pointer; border: none; background: none; }
+::selection { background: var(--accent); color: #fff; }
+
+/* ============================================
+   LAYOUT
+   ============================================ */
+.app { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
+.sidebar { background: var(--bg-elevated); border-right: 1px solid var(--border); padding: 24px 16px; position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 8px; }
+.brand { display: flex; align-items: center; gap: 12px; padding: 8px 10px 24px; font-weight: 700; font-size: 20px; color: #fff; letter-spacing: 0.5px; }
+.brand-dot { width: 20px; height: 20px; border-radius: 4px; background: var(--accent); box-shadow: 0 0 12px var(--accent); }
+.nav-section-label { font-size: 11px; font-weight: 600; color: var(--text-faint); text-transform: uppercase; letter-spacing: 1px; padding: 16px 10px 8px; }
+.nav-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: var(--radius-sm); color: var(--text-secondary); font-size: 13.5px; font-weight: 500; transition: all 0.2s; width: 100%; text-align: left;}
+.nav-item:hover { background: var(--bg-hover); color: var(--text); }
+.nav-item.active { background: var(--accent); color: #fff; box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3); }
+
+.main { min-width: 0; padding: 32px 48px 80px; background: radial-gradient(circle at top left, #151D30 0%, var(--bg) 100%); }
+.section { display: none; animation: fadeIn 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
+.section.active { display: block; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+/* ============================================
+   HEADERS & BUTTONS
+   ============================================ */
+.page-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 32px; padding-bottom: 24px; border-bottom: 1px solid var(--border); }
+.page-header h1 { font-weight: 600; font-size: 32px; letter-spacing: -0.5px; color: #fff; margin-bottom: 6px; }
+.page-header .subtitle { color: var(--text-muted); font-size: 14px; }
+.btn { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: var(--radius-sm); font-size: 13px; font-weight: 600; border: 1px solid var(--border-strong); background: var(--bg-subtle); color: var(--text); transition: all 0.2s; }
+.btn:hover { background: var(--bg-hover); border-color: var(--text-muted); }
+.btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3); }
+.btn-primary:hover { background: #2563EB; border-color: #2563EB; }
+.btn-danger { color: var(--negative); border-color: var(--negative-bg); background: var(--negative-bg); }
+
+/* ============================================
+   CARDS & GRIDS
+   ============================================ */
+.kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+.kpi { background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; box-shadow: var(--shadow); }
+.kpi-label { font-size: 12px; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; }
+.kpi-value { font-size: 24px; font-weight: 600; color: #fff; font-family: var(--font-mono); letter-spacing: -1px; }
+
+.card { background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; margin-bottom: 24px; box-shadow: var(--shadow); }
+.card-header { padding: 20px 24px; border-bottom: 1px solid var(--border); }
+.card-header h3 { font-size: 16px; font-weight: 600; color: #fff; }
+.card-header .desc { font-size: 13px; color: var(--text-muted); margin-top: 4px; }
+.card-body { padding: 24px; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+
+/* ============================================
+   TABLES
+   ============================================ */
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+thead th { text-align: left; padding: 14px 24px; font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; border-bottom: 1px solid var(--border); background: var(--bg-subtle); }
+tbody td { padding: 14px 24px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+tbody tr:hover { background: rgba(255,255,255,0.02); }
+td.num, th.num { text-align: right; font-family: var(--font-mono); font-weight: 500; }
+.tag { display: inline-flex; padding: 4px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; background: var(--bg-subtle); color: var(--text-secondary); border: 1px solid var(--border-strong); }
+
+/* ============================================
+   ALLOCATION & WATER TANK
+   ============================================ */
+.alloc-banner { background: linear-gradient(135deg, rgba(59, 130, 246, 0.1) 0%, rgba(16, 185, 129, 0.05) 100%); border: 1px solid var(--accent); border-radius: var(--radius); padding: 24px; margin-bottom: 24px; }
+.total-stats-row { display: flex; justify-content: space-between; align-items: flex-end; }
+.stat-group { display: flex; gap: 32px; }
+.stat-box .label { font-size: 12px; font-weight: 600; text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px;}
+.stat-box .value { font-family: var(--font-mono); font-size: 20px; font-weight: 600; }
+.stat-box.highlight .value { font-size: 32px; color: var(--accent); }
+
+.alloc-header-row { display: grid; grid-template-columns: 150px 100px 1fr 50px; gap: 12px; font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; }
+.asset-row { display: grid; grid-template-columns: 150px 100px 1fr 50px; gap: 12px; align-items: start; padding: 14px 0; border-bottom: 1px solid var(--border); }
+.asset-row:last-child { border-bottom: none; }
+.asset-label { display: flex; align-items: center; gap: 10px; font-weight: 500; margin-top: 8px; }
+.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+
+.input-tank, .input-price { background: var(--bg); border: 1px solid var(--border-strong); border-radius: 6px; padding: 8px 12px; color: #fff; font-family: var(--font-mono); width: 100%; text-align: right; transition: 0.2s; }
+.input-tank:focus, .input-price:focus { border-color: var(--accent); outline: none; }
+.input-tank:disabled { opacity: 0.6; border-color: transparent; cursor: not-allowed; }
+.input-price { font-size: 12px; color: var(--text-secondary); padding: 8px; }
+.unit-hint { font-size: 11px; color: var(--text-muted); text-align: right; margin-top: 6px; font-family: var(--font-mono); }
+.alloc-pct { font-weight: 600; text-align: right; width: 50px; margin-top: 8px; }
+
+.sub-allocation-box { background: rgba(0,0,0,0.15); border-left: 2px solid var(--chart-stocks); padding: 16px; margin-top: 8px; border-radius: 0 8px 8px 0; }
+.sub-row { display: grid; grid-template-columns: 50px 90px 1fr; gap: 12px; align-items: start; margin-bottom: 12px; }
+.sub-row:last-child { margin-bottom: 0; }
+.sub-row .label { font-weight: 600; font-family: var(--font-mono); color: var(--chart-stocks); margin-top: 8px;}
+
+/* ============================================
+   MODALS, TOASTS & UTILS
+   ============================================ */
+.modal-backdrop { position: fixed; inset: 0; background: rgba(11, 17, 33, 0.8); backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; z-index: 100; }
+.modal-backdrop.open { display: flex; }
+.modal { background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius-lg); width: 100%; max-width: 440px; box-shadow: var(--shadow-lg); }
+.modal-header { padding: 20px 24px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; }
+.modal-body { padding: 24px; }
+.modal-footer { padding: 16px 24px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 12px; }
+
+.field { margin-bottom: 16px; }
+.field label { display: block; font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 8px; text-transform: uppercase; }
+.field input, .field select { width: 100%; padding: 10px 12px; background: var(--bg); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); color: #fff; outline: none; }
+
+.toast-container { position: fixed; bottom: 24px; right: 24px; z-index: 200; display: flex; flex-direction: column; gap: 10px; }
+.toast { background: var(--accent); color: #fff; padding: 12px 20px; border-radius: var(--radius-sm); font-weight: 500; font-size: 14px; box-shadow: var(--shadow-lg); }
+
+.chart-wrap { position: relative; height: 260px; }
+.chart-wrap.tall { height: 350px; }
+.num-pos { color: var(--positive); }
+.num-neg { color: var(--negative); }
+.muted { color: var(--text-muted); }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand"><div class="brand-dot"></div><span>Folio Hub</span></div>
+    <div class="nav-section-label">Tổng quan</div>
+    <button class="nav-item active" data-section="dashboard">Bảng điều khiển</button>
+    <div class="nav-section-label">Quản lý thu chi</div>
+    <button class="nav-item" data-section="income">Doanh thu (Thu)</button>
+    <button class="nav-item" data-section="expenses">Chi phí (Chi)</button>
+    <div class="nav-section-label">Kế hoạch chiến lược</div>
+    <button class="nav-item" data-section="allocation">Phân bổ dòng tiền</button>
+    <button class="nav-item" data-section="simulator">Tích lũy & Simulator</button>
+    <div class="nav-section-label">Hệ thống</div>
+    <button class="nav-item" data-section="settings">Cấu hình</button>
+  </aside>
+
+  <main class="main">
+
+    <section id="section-dashboard" class="section active">
+      <div class="page-header">
+        <div><h1>Bảng điều khiển</h1><div class="subtitle">Theo dõi dòng tiền kinh doanh và tăng trưởng tích lũy.</div></div>
+        <button class="btn btn-primary" onclick="openModal()"><svg width="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg> Thêm giao dịch</button>
+      </div>
+      <div class="kpi-grid">
+        <div class="kpi" id="kpi-income"></div>
+        <div class="kpi" id="kpi-expense"></div>
+        <div class="kpi" id="kpi-net"></div>
+        <div class="kpi" id="kpi-wealth"></div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header"><h3>Biểu đồ Dòng tiền Kinh doanh</h3></div>
+          <div class="card-body"><div class="chart-wrap"><canvas id="chart-dashboard-bars"></canvas></div></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><h3>Các giao dịch gần đây</h3></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Ngày</th><th>Loại</th><th>Danh mục</th><th class="num">Số tiền</th></tr></thead>
+              <tbody id="dashboard-recent-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="section-income" class="section">
+      <div class="page-header">
+        <div><h1>Danh sách Doanh thu</h1><div class="subtitle">Quản lý các khoản tiền thu về của cửa hàng.</div></div>
+        <button class="btn btn-primary" onclick="openModal('income')">Thêm Thu Nhập</button>
+      </div>
+      <div class="card"><div class="table-wrap">
+        <table>
+          <thead><tr><th>Ngày</th><th>Danh mục</th><th>Ghi chú</th><th class="num">Số tiền</th><th>Hành động</th></tr></thead>
+          <tbody id="income-tbody"></tbody>
+        </table>
+      </div></div>
+    </section>
+
+    <section id="section-expenses" class="section">
+      <div class="page-header">
+        <div><h1>Danh sách Chi phí</h1><div class="subtitle">Quản lý các khoản vận hành, nhập hàng, nhân sự.</div></div>
+        <button class="btn btn-primary" onclick="openModal('expense')">Thêm Khoản Chi</button>
+      </div>
+      <div class="card"><div class="table-wrap">
+        <table>
+          <thead><tr><th>Ngày</th><th>Danh mục</th><th>Ghi chú</th><th class="num">Số tiền</th><th>Hành động</th></tr></thead>
+          <tbody id="expense-tbody"></tbody>
+        </table>
+      </div></div>
+    </section>
+
+    <section id="section-allocation" class="section">
+      <div class="page-header">
+        <div><h1>Phân bổ Dòng tiền Đầu tư</h1><div class="subtitle">Quy đổi dòng tiền nhàn rỗi thành các tài sản tích lũy.</div></div>
+        <button class="btn btn-primary" onclick="confirmAllocation()">Xác nhận Mua Tài Sản & Tích Lũy</button>
+      </div>
+
+      <div class="alloc-banner">
+        <div class="total-stats-row">
+          <div class="stat-group">
+            <div class="stat-box"><div class="label">Tổng Doanh Thu</div><div class="value num-pos" id="alloc-total-in">0</div></div>
+            <div class="stat-box"><div class="label">Tổng Chi Phí</div><div class="value num-neg" id="alloc-total-out">0</div></div>
+            <div class="stat-box"><div class="label">Đã xuất mua tài sản</div><div class="value muted" id="alloc-history">0</div></div>
+          </div>
+          <div class="stat-box highlight" style="text-align: right;">
+            <div class="label" style="color: var(--accent);">Dòng Tiền Mới Sẵn Sàng (VNĐ)</div>
+            <div class="value" id="alloc-available">0</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2" style="grid-template-columns: 1.4fr 1fr;">
+        <div class="card">
+          <div class="card-header">
+            <h3>Điều chỉnh phân bổ (Bình thông nhau)</h3>
+            <div class="desc">Tiền mặt dư chưa được dùng để mua tài sản sẽ được giữ lại vòng sau. Bắt buộc phân bổ chi tiết mã Chứng khoán.</div>
+          </div>
+          <div class="card-body">
+            <div class="alloc-header-row">
+               <div>Tài sản</div>
+               <div style="text-align:right">Định giá</div>
+               <div style="text-align:right">Nguồn tiền đầu tư (VNĐ)</div>
+               <div style="text-align:right">Tỷ lệ</div>
+            </div>
+            <div id="alloc-inputs-container"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>Tỷ lệ danh mục phân bổ</h3>
+          </div>
+          <div class="card-body" style="display:flex; justify-content:center; align-items:center;">
+            <div class="chart-wrap" style="width: 100%; height: 250px;"><canvas id="chart-alloc-donut"></canvas></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+            <h3>Tổng kết Lịch sử Phân bổ</h3>
+            <div class="desc">Kiểm soát tổng tiền đã đầu tư theo từng kênh và biến động (tăng/giảm) so với lần phân bổ trước đó.</div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Kênh tài sản</th>
+                <th class="num">Tổng luỹ kế đã mua</th>
+                <th class="num">Lượt mới nhất</th>
+                <th class="num">Biến động (So với lượt trước)</th>
+              </tr>
+            </thead>
+            <tbody id="alloc-history-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="section-simulator" class="section">
+      <div class="page-header">
+        <div><h1>Tài sản Tích lũy & Simulator</h1><div class="subtitle">Bảng kê số lượng tài sản nắm giữ và dự báo lãi kép.</div></div>
+        <button class="btn btn-primary" onclick="fetchStockPrices()">Cập nhật giá TT từ Vietstock</button>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+             <h3>Khối tài sản tích lũy (Holdings)</h3>
+             <div class="desc">Có thể cập nhật "Giá hiện tại" trực tiếp tại đây để quy đổi.</div>
+          </div>
+          <div class="card-body" style="padding: 0;">
+             <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Kênh tài sản / Mã CP</th>
+                      <th class="num">Số lượng</th>
+                      <th class="num">Giá hiện tại (VNĐ)</th>
+                      <th class="num">Quy đổi (VNĐ)</th>
+                      <th class="num" style="width: 100px;">Kỳ vọng (%/năm)</th>
+                    </tr>
+                  </thead>
+                  <tbody id="holdings-tbody"></tbody>
+                </table>
+             </div>
+          </div>
+        </div>
+        
+        <div class="card">
+          <div class="card-header"><h3>Cơ cấu tổng tài sản hiện tại (Quy đổi VNĐ)</h3></div>
+          <div class="card-body"><div class="chart-wrap"><canvas id="chart-holdings-donut"></canvas></div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3>Bảng Giá Trị Tài Sản Tương Lai (Dự Phóng)</h3>
+          <div class="desc">Giá trị quy đổi VNĐ theo tỷ lệ kỳ vọng tại các mốc năm.</div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Kênh tài sản</th><th class="num">Hiện tại (Năm 0)</th><th class="num">Năm 5</th><th class="num">Năm 10</th><th class="num">Năm 20</th></tr>
+            </thead>
+            <tbody id="future-value-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3>Biểu đồ tăng trưởng tích lũy dài hạn (Kế hoạch 20 Năm)</h3>
+          <div class="desc">Đường tăng trưởng = Số lượng tài sản hiện có × Định giá hiện hành × (1 + Tỷ lệ kỳ vọng)^n</div>
+        </div>
+        <div class="card-body">
+          <div class="chart-wrap tall"><canvas id="chart-simulator-line"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="section-settings" class="section">
+      <div class="page-header"><div><h1>Cấu hình hệ thống</h1></div></div>
+      <div class="card">
+          <div class="card-body">
+              <h3 style="margin-bottom: 8px;">Làm mới hệ thống</h3>
+              <p class="muted" style="margin-bottom: 24px;">Xóa toàn bộ thu chi, lịch sử phân bổ, tài sản. Setup lại dòng tiền từ đầu, mọi thứ quy về 0đ.</p>
+              <button class="btn btn-danger" onclick="clearData()">Reset toàn bộ hệ thống về 0đ</button>
+          </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="modal-backdrop" id="modal-backdrop" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <div class="modal-header"><h3 style="color: #fff">Thêm giao dịch</h3><button class="btn" onclick="closeModal()">✕</button></div>
+    <div class="modal-body">
+      <div class="field"><label>Loại giao dịch</label><select id="modal-type" onchange="updateModalCategories()"><option value="income">Doanh thu (Thu)</option><option value="expense">Chi phí (Chi)</option></select></div>
+      <div class="field"><label>Ngày thực hiện</label><input type="date" id="modal-date"></div>
+      <div class="field"><label>Danh mục</label><select id="modal-category"></select></div>
+      <div class="field"><label>Số tiền (VNĐ)</label><input type="text" id="modal-amount" placeholder="Nhập số tiền..." oninput="formatCurrencyInput(this)"></div>
+      <div class="field"><label>Ghi chú thích</label><input type="text" id="modal-note" placeholder="..."></div>
+    </div>
+    <div class="modal-footer"><button class="btn" onclick="closeModal()">Hủy bỏ</button><button class="btn btn-primary" onclick="saveTransaction()">Lưu lại</button></div>
+  </div>
+</div>
+
+<div class="toast-container" id="toast-container"></div>
+
+<script>
+/* ============================================
+   JS HELPERS
+   ============================================ */
+function formatCurrencyInput(input) {
+  let val = input.value.replace(/\D/g, ''); 
+  input.value = val ? val.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : ''; 
+}
+
+function parseCurrency(str) {
+  return Number(String(str).replace(/\./g, '')) || 0;
+}
+
+function fmtDots(num) {
+  return Math.round(num || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+function fmt(n) { return fmtDots(n) + ' đ'; }
+
+function fmtDiff(d) {
+  if (d === 0) return '0 đ';
+  const sign = d > 0 ? '+' : '-';
+  return `${sign}${fmtDots(Math.abs(d))} đ`;
+}
+
+function fmtUnit(n, unit) { return n.toLocaleString('vi-VN', {maximumFractionDigits: 2}) + ' ' + unit; }
+function toast(msg) { const c = document.getElementById('toast-container'); const el = document.createElement('div'); el.className = 'toast'; el.textContent = msg; c.appendChild(el); setTimeout(() => el.remove(), 2500); }
+
+/* ============================================
+   STATE & DATA SETUP
+   ============================================ */
+Chart.defaults.color = '#94A3B8';
+Chart.defaults.borderColor = '#2A3B59';
+Chart.defaults.font.family = "'Inter', system-ui, sans-serif";
+
+const TICKERS = ['FPT', 'HPG', 'MWG', 'VCB', 'MBB'];
+const ASSETS = [
+  { id: 'stocks', label: 'Chứng khoán', color: '#3B82F6', benchmark: 50 },
+  { id: 'savings', label: 'Tiền gửi (NH)', color: '#10B981', benchmark: 10 },
+  { id: 'gold', label: 'Vàng vật chất', color: '#F59E0B', benchmark: 10 },
+  { id: 'usd', label: 'Dự trữ USD', color: '#A855F7', benchmark: 10 },
+  { id: 'cash', label: 'Tiền mặt', color: '#64748B', benchmark: 20 }
+];
+
+const DEFAULT_INCOME_CATS = ['Bán hàng', 'Lương', 'Đầu tư'];
+const DEFAULT_EXPENSE_CATS = ['Nhập hàng', 'Lương', 'Thuê mặt bằng', 'Marketing', 'Điện nước', 'Chi phí khác'];
+
+let state = loadState();
+
+function loadState() {
+  const saved = localStorage.getItem('folio.v9_validation');
+  if (saved) return JSON.parse(saved);
+  return {
+    transactions: [],
+    allocationHistory: [], 
+    historicalAllocatedVnd: 0, 
+    prices: { gold: 8200000, usd: 25450, savings: 1, cash: 1, stocks: { FPT: 135000, HPG: 31000, MWG: 62000, VCB: 92000, MBB: 24500 } },
+    rates: { gold: 8, usd: 3, savings: 6, cash: 0, stocks: { FPT: 15, HPG: 12, MWG: 10, VCB: 10, MBB: 12 } },
+    holdings: { gold: 0, usd: 0, savings: 0, cash: 0, stocks: { FPT: 0, HPG: 0, MWG: 0, VCB: 0, MBB: 0 } },
+    currentAlloc: { gold: 0, usd: 0, savings: 0, cash: 0, stocksTotal: 0, stocks: { FPT: 0, HPG: 0, MWG: 0, VCB: 0, MBB: 0 } }
+  };
+}
+
+function persist() { localStorage.setItem('folio.v9_validation', JSON.stringify(state)); }
+
+/* ============================================
+   NAVIGATION
+   ============================================ */
+document.querySelectorAll('.nav-item').forEach(b => {
+  b.addEventListener('click', () => {
+    document.querySelectorAll('.nav-item, .section').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    document.getElementById('section-' + b.dataset.section).classList.add('active');
+    renderAll();
+  });
+});
+
+/* ============================================
+   MATH ENGINE
+   ============================================ */
+function getTotals() {
+  let inTot = 0, exTot = 0;
+  state.transactions.forEach(t => { if(t.type==='income') inTot+=t.amount; else exTot+=t.amount; });
+  const available = Math.max(0, inTot - exTot - state.historicalAllocatedVnd);
+  return { inTot, exTot, available };
+}
+
+/* ============================================
+   RENDERING
+   ============================================ */
+function renderAll() {
+  renderDashboard();
+  renderTransactions('income');
+  renderTransactions('expense');
+  renderAllocationUI();
+  renderSimulatorUI();
+}
+
+function renderDashboard() {
+  const { inTot, exTot } = getTotals();
+  const net = inTot - exTot;
+  
+  let totalWealth = state.holdings.savings + state.holdings.cash + (state.holdings.gold * state.prices.gold) + (state.holdings.usd * state.prices.usd);
+  TICKERS.forEach(t => totalWealth += state.holdings.stocks[t] * state.prices.stocks[t]);
+  
+  document.getElementById('kpi-income').innerHTML = `<div class="kpi-label">Tổng doanh thu</div><div class="kpi-value num-pos">${fmt(inTot)}</div>`;
+  document.getElementById('kpi-expense').innerHTML = `<div class="kpi-label">Tổng chi phí</div><div class="kpi-value num-neg">${fmt(exTot)}</div>`;
+  document.getElementById('kpi-net').innerHTML = `<div class="kpi-label">Tiền thuần kinh doanh</div><div class="kpi-value" style="color:var(--accent)">${fmt(net)}</div>`;
+  document.getElementById('kpi-wealth').innerHTML = `<div class="kpi-label">Tổng định giá tài sản</div><div class="kpi-value" style="color:#A855F7">${fmt(totalWealth)}</div>`;
+
+  const ctx = document.getElementById('chart-dashboard-bars').getContext('2d');
+  if(window.dashChart) window.dashChart.destroy();
+  
+  const months = ['Tháng 1', 'Tháng 2', 'Tháng 3', 'Tháng 4', 'Tháng 5', 'Tháng 6'];
+  window.dashChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: months,
+      datasets: [
+        { label: 'Doanh thu', data: [0,0,0,0,0, inTot], backgroundColor: '#10B981', borderRadius: 4 },
+        { label: 'Chi phí', data: [0,0,0,0,0, exTot], backgroundColor: '#EF4444', borderRadius: 4 }
+      ]
+    },
+    options: { responsive: true, maintainAspectRatio: false }
+  });
+
+  const tbody = document.getElementById('dashboard-recent-tbody');
+  tbody.innerHTML = state.transactions.slice(-5).reverse().map(t => `<tr><td>${t.date}</td><td><span class="tag" style="color:${t.type==='income'?'var(--positive)':'var(--negative)'}">${t.type === 'income' ? 'THU' : 'CHI'}</span></td><td>${t.category}</td><td class="num">${fmt(t.amount)}</td></tr>`).join('');
+}
+
+function renderTransactions(type) {
+  const tbody = document.getElementById(`${type}-tbody`);
+  if(!tbody) return;
+  tbody.innerHTML = state.transactions.filter(t => t.type === type).reverse().map(t => `<tr><td>${t.date}</td><td><span class="tag">${t.category}</span></td><td class="muted">${t.note||''}</td><td class="num ${type==='income'?'num-pos':'num-neg'}">${fmt(t.amount)}</td><td><button onclick="deleteTx(${t.id})" class="btn" style="padding:4px 8px;color:var(--negative)">✕</button></td></tr>`).join('');
+}
+
+/* ============================================
+   ALLOCATION & VALUATION
+   ============================================ */
+function updatePrice(key, subKey, valStr) {
+  const v = parseCurrency(valStr); if(v <= 0) return;
+  if(subKey) state.prices[key][subKey] = v; else state.prices[key] = v;
+  persist(); renderAllocationUI(); renderSimulatorUI();
+}
+
+function handleAllocInput(key, subKey, valStr) {
+  const { available } = getTotals();
+  let v = parseCurrency(valStr); if(v < 0) v=0;
+  
+  if (key === 'stocks' && subKey) {
+    state.currentAlloc.stocks[subKey] = v;
+  } else if (key === 'stocksTotal') {
+    state.currentAlloc.stocksTotal = v;
+  } else {
+    state.currentAlloc[key] = v;
+  }
+  
+  const sumInvested = state.currentAlloc.gold + state.currentAlloc.usd + state.currentAlloc.savings + state.currentAlloc.stocksTotal;
+  state.currentAlloc.cash = available - sumInvested;
+
+  if (state.currentAlloc.cash < 0) toast("Cảnh báo: Dòng tiền phân bổ vượt quá Số dư khả dụng!");
+  
+  persist(); renderAllocationUI();
+}
+
+function renderAllocationUI() {
+  const { inTot, exTot, available } = getTotals();
+  document.getElementById('alloc-total-in').textContent = fmt(inTot);
+  document.getElementById('alloc-total-out').textContent = fmt(exTot);
+  document.getElementById('alloc-history').textContent = fmt(state.historicalAllocatedVnd);
+  document.getElementById('alloc-available').textContent = fmt(available);
+
+  const sumInvested = state.currentAlloc.gold + state.currentAlloc.usd + state.currentAlloc.savings + state.currentAlloc.stocksTotal;
+  state.currentAlloc.cash = available - sumInvested;
+  
+  const getPct = (val) => available > 0 ? ((val / available) * 100).toFixed(1) : 0;
+
+  let sumStocksSub = 0; TICKERS.forEach(t => sumStocksSub += state.currentAlloc.stocks[t]);
+  const stockRem = state.currentAlloc.stocksTotal - sumStocksSub;
+
+  let html = '';
+  // 1. Chứng khoán
+  html += `
+  <div class="asset-row">
+      <div class="asset-label"><span class="dot" style="background:var(--chart-stocks)"></span> Chứng khoán</div>
+      <div class="muted" style="text-align:right; font-size:11px; margin-top:8px">Định giá chi tiết &rarr;</div>
+      <div><input type="text" class="input-tank" style="font-weight:600; border-color:var(--chart-stocks);" value="${fmtDots(state.currentAlloc.stocksTotal)}" oninput="formatCurrencyInput(this)" onchange="handleAllocInput('stocksTotal', null, this.value)"></div>
+      <div class="alloc-pct" style="color:var(--chart-stocks)">${getPct(state.currentAlloc.stocksTotal)}%</div>
+  </div>
+  <div class="sub-allocation-box">
+     <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 12px; display: flex; justify-content: space-between;">
+        <span>Cơ cấu mua cổ phiếu:</span>
+        <span>Ngân sách còn lại: <strong style="color:${stockRem === 0 ? 'var(--positive)' : 'var(--negative)'}">${fmt(stockRem)}</strong></span>
+     </div>
+     ${TICKERS.map(t => `
+        <div class="sub-row">
+           <div class="label">${t}</div>
+           <input type="text" class="input-price" value="${fmtDots(state.prices.stocks[t])}" title="Giá cổ phiếu (VNĐ)" oninput="formatCurrencyInput(this)" onchange="updatePrice('stocks', '${t}', this.value)">
+           <div>
+              <input type="text" class="input-tank" style="padding: 6px 8px; font-size: 13px;" value="${fmtDots(state.currentAlloc.stocks[t])}" oninput="formatCurrencyInput(this)" onchange="handleAllocInput('stocks', '${t}', this.value)">
+              <div class="unit-hint">~ ${fmtUnit(state.currentAlloc.stocks[t] / state.prices.stocks[t], 'cp')}</div>
+           </div>
+        </div>
+     `).join('')}
+  </div>`;
+
+  // 2. Gửi ngân hàng
+  html += `
+  <div class="asset-row">
+      <div class="asset-label"><span class="dot" style="background:var(--chart-savings)"></span> Gửi ngân hàng</div>
+      <div class="muted" style="text-align:right; margin-top:8px">-</div>
+      <div><input type="text" class="input-tank" value="${fmtDots(state.currentAlloc.savings)}" oninput="formatCurrencyInput(this)" onchange="handleAllocInput('savings', null, this.value)"></div>
+      <div class="alloc-pct" style="color:var(--chart-savings)">${getPct(state.currentAlloc.savings)}%</div>
+  </div>`;
+
+  // 3. Vàng
+  html += `
+  <div class="asset-row">
+      <div class="asset-label"><span class="dot" style="background:var(--chart-gold)"></span> Vàng</div>
+      <input type="text" class="input-price" value="${fmtDots(state.prices.gold)}" oninput="formatCurrencyInput(this)" onchange="updatePrice('gold', null, this.value)">
+      <div><input type="text" class="input-tank" value="${fmtDots(state.currentAlloc.gold)}" oninput="formatCurrencyInput(this)" onchange="handleAllocInput('gold', null, this.value)"></div>
+      <div class="alloc-pct" style="color:var(--chart-gold)">${getPct(state.currentAlloc.gold)}%</div>
+  </div>`;
+
+  // 4. USD
+  html += `
+  <div class="asset-row">
+      <div class="asset-label"><span class="dot" style="background:var(--chart-usd)"></span> USD</div>
+      <input type="text" class="input-price" value="${fmtDots(state.prices.usd)}" oninput="formatCurrencyInput(this)" onchange="updatePrice('usd', null, this.value)">
+      <div><input type="text" class="input-tank" value="${fmtDots(state.currentAlloc.usd)}" oninput="formatCurrencyInput(this)" onchange="handleAllocInput('usd', null, this.value)"></div>
+      <div class="alloc-pct" style="color:var(--chart-usd)">${getPct(state.currentAlloc.usd)}%</div>
+  </div>`;
+
+  // 5. Tiền mặt (Dư)
+  html += `
+  <div class="asset-row" style="border-top: 1px solid var(--border-strong); padding-top: 16px;">
+      <div class="asset-label"><span class="dot" style="background:var(--chart-cash)"></span> Tiền mặt (Dư)</div>
+      <div class="muted" style="text-align:right; margin-top:8px">-</div>
+      <div><input type="text" class="input-tank" style="color:var(--text-muted); border-color:transparent;" value="${fmtDots(state.currentAlloc.cash)}" disabled></div>
+      <div class="alloc-pct" style="color:var(--chart-cash)">${getPct(state.currentAlloc.cash)}%</div>
+  </div>`;
+
+  document.getElementById('alloc-inputs-container').innerHTML = html;
+
+  // Render Bảng Tổng kết Lịch sử phân bổ
+  const histTbody = document.getElementById('alloc-history-tbody');
+  if(state.allocationHistory && state.allocationHistory.length > 0) {
+      const hist = state.allocationHistory;
+      const latest = hist[hist.length - 1];
+      const prev = hist.length > 1 ? hist[hist.length - 2] : null;
+
+      // Tính tổng luỹ kế
+      const totals = { stocks: 0, savings: 0, gold: 0, usd: 0, total: 0 };
+      hist.forEach(h => {
+          totals.stocks += h.stocks;
+          totals.savings += h.savings;
+          totals.gold += h.gold;
+          totals.usd += h.usd;
+          totals.total += h.total;
+      });
+
+      const renderHistRow = (label, key) => {
+          const curVal = latest[key] || 0;
+          const prevVal = prev ? (prev[key] || 0) : 0;
+          const diff = curVal - prevVal;
+          
+          let diffHtml = '<span class="muted">-</span>';
+          if (diff > 0) diffHtml = `<span class="num-pos">▲ ${fmtDiff(diff)}</span>`;
+          else if (diff < 0) diffHtml = `<span class="num-neg">▼ ${fmtDiff(diff)}</span>`; 
+          else if (hist.length > 1 && diff === 0) diffHtml = `<span class="muted">Bằng lượt trước</span>`;
+          else if (hist.length === 1) diffHtml = `<span class="muted">Lần đầu phân bổ</span>`;
+
+          return `<tr>
+              <td>${label}</td>
+              <td class="num">${fmt(totals[key])}</td>
+              <td class="num" style="color:var(--text-secondary)">${fmt(curVal)}</td>
+              <td class="num">${diffHtml}</td>
+          </tr>`;
+      };
+
+      let tableHtml = renderHistRow('<span class="dot" style="background:var(--chart-stocks); margin-right:8px"></span>Chứng khoán', 'stocks');
+      tableHtml += renderHistRow('<span class="dot" style="background:var(--chart-savings); margin-right:8px"></span>Tiền gửi NH', 'savings');
+      tableHtml += renderHistRow('<span class="dot" style="background:var(--chart-gold); margin-right:8px"></span>Vàng', 'gold');
+      tableHtml += renderHistRow('<span class="dot" style="background:var(--chart-usd); margin-right:8px"></span>USD', 'usd');
+
+      // Dòng TỔNG CỘNG
+      const totalDiff = latest.total - (prev ? prev.total : 0);
+      let tDiffHtml = '<span class="muted">-</span>';
+      if (hist.length > 1) {
+          if (totalDiff > 0) tDiffHtml = `<span class="num-pos">▲ ${fmtDiff(totalDiff)}</span>`;
+          else if (totalDiff < 0) tDiffHtml = `<span class="num-neg">▼ ${fmtDiff(totalDiff)}</span>`;
+          else tDiffHtml = `<span class="muted">Bằng lượt trước</span>`;
+      } else {
+          tDiffHtml = `<span class="muted">Lần đầu phân bổ</span>`;
+      }
+
+      tableHtml += `<tr style="background: var(--bg-subtle); border-top: 1px solid var(--border-strong);">
+          <td style="font-weight: 600; text-transform: uppercase;">TỔNG ĐÃ XUẤT MUA</td>
+          <td class="num" style="color:var(--accent); font-weight: 600;">${fmt(totals.total)}</td>
+          <td class="num" style="font-weight: 600;">${fmt(latest.total)}</td>
+          <td class="num">${tDiffHtml}</td>
+      </tr>`;
+      
+      histTbody.innerHTML = tableHtml;
+  } else {
+      histTbody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:var(--text-muted)">Chưa có dữ liệu phân bổ. Vui lòng xác nhận mua tài sản phía trên.</td></tr>`;
+  }
+
+  // Biểu đồ Donut phân bổ
+  const ctx = document.getElementById('chart-alloc-donut').getContext('2d');
+  if(window.allocChart) window.allocChart.destroy();
+  window.allocChart = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: ASSETS.map(a => a.label),
+      datasets: [{
+        data: [
+          Math.max(0, state.currentAlloc.stocksTotal),
+          Math.max(0, state.currentAlloc.savings),
+          Math.max(0, state.currentAlloc.gold),
+          Math.max(0, state.currentAlloc.usd),
+          Math.max(0, state.currentAlloc.cash)
+        ],
+        backgroundColor: ASSETS.map(a => a.color),
+        borderWidth: 2, borderColor: '#151D30'
+      }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, cutout: '70%', plugins: { legend: { display: false } } }
+  });
+}
+
+function confirmAllocation() {
+  if (state.currentAlloc.cash < 0) return toast("Lỗi: Phân bổ âm Tiền Mặt! Vui lòng chỉnh sửa lại.");
+  
+  // BẮT BUỘC KIỂM TRA PHÂN BỔ CHỨNG KHOÁN (Yêu cầu Mới)
+  let sumStocksSub = 0; TICKERS.forEach(t => sumStocksSub += state.currentAlloc.stocks[t]);
+  
+  if (sumStocksSub > state.currentAlloc.stocksTotal) {
+      return toast("Lỗi: Bạn đã phân bổ vào các mã CP vượt quá tổng tiền định mua Chứng Khoán!");
+  }
+  if (state.currentAlloc.stocksTotal > 0 && sumStocksSub < state.currentAlloc.stocksTotal) {
+      const diff = state.currentAlloc.stocksTotal - sumStocksSub;
+      return toast(`Lỗi: Bắt buộc chia hết tiền Chứng khoán vào từng mã CP. Bạn còn quên chưa chia ${fmt(diff)}!`);
+  }
+
+  const totalInvested = state.currentAlloc.gold + state.currentAlloc.usd + state.currentAlloc.savings + state.currentAlloc.stocksTotal;
+  
+  if (totalInvested <= 0) return toast("Chưa có số tiền nào được điền để mua tài sản.");
+
+  state.holdings.gold += state.currentAlloc.gold / state.prices.gold;
+  state.holdings.usd += state.currentAlloc.usd / state.prices.usd;
+  state.holdings.savings += state.currentAlloc.savings;
+  TICKERS.forEach(t => { state.holdings.stocks[t] += state.currentAlloc.stocks[t] / state.prices.stocks[t]; });
+
+  state.historicalAllocatedVnd += totalInvested;
+  
+  const now = new Date();
+  state.allocationHistory.push({
+      date: now.toLocaleDateString('vi-VN') + ' ' + now.toLocaleTimeString('vi-VN'),
+      stocks: state.currentAlloc.stocksTotal,
+      savings: state.currentAlloc.savings,
+      gold: state.currentAlloc.gold,
+      usd: state.currentAlloc.usd,
+      total: totalInvested
+  });
+
+  state.currentAlloc = { gold: 0, usd: 0, savings: 0, cash: 0, stocksTotal: 0, stocks: { FPT: 0, HPG: 0, MWG: 0, VCB: 0, MBB: 0 } };
+  
+  persist(); toast("Đã xác nhận mua tài sản! Dòng tiền dư vẫn được giữ nguyên để phân bổ lần sau."); renderAll();
+}
+
+/* ============================================
+   SIMULATOR & HOLDINGS
+   ============================================ */
+function updateRate(key, subKey, valStr) {
+  const v = Number(valStr); 
+  if(subKey) state.rates[key][subKey] = v; else state.rates[key] = v;
+  persist(); renderSimulatorUI();
+}
+
+function renderSimulatorUI() {
+  let html = '';
+  const renderHoldRow = (color, label, unitVal, unitName, priceVal, vndVal, rateVal, keyStr, subKeyStr) => {
+    const isPriceEditable = keyStr !== 'savings' && keyStr !== 'cash';
+    const priceInputHtml = isPriceEditable 
+       ? `<input type="text" class="input-price" style="width: 100px; text-align: right; padding: 4px 8px; border-color:var(--border-strong);" value="${fmtDots(priceVal)}" oninput="formatCurrencyInput(this)" onchange="updatePrice('${keyStr}', ${subKeyStr ? "'"+subKeyStr+"'" : 'null'}, this.value)">`
+       : `<span class="muted">${fmtDots(priceVal)}</span>`;
+
+    return `
+      <tr>
+        <td><span class="dot" style="background:${color}; margin-right:8px"></span>${label}</td>
+        <td class="num" style="color:var(--text-secondary)">${fmtUnit(unitVal, unitName)}</td>
+        <td class="num">${priceInputHtml}</td>
+        <td class="num" style="color:${color}">${fmt(vndVal)}</td>
+        <td class="num"><input type="number" class="input-price" style="width: 65px; text-align: center; padding: 4px; margin-left: auto;" value="${rateVal}" onchange="updateRate('${keyStr}', ${subKeyStr ? "'"+subKeyStr+"'" : 'null'}, this.value)"></td>
+      </tr>
+    `;
+  };
+
+  html += renderHoldRow(ASSETS.find(a=>a.id==='savings').color, 'Tiền gửi ngân hàng', state.holdings.savings, 'đ', 1, state.holdings.savings, state.rates.savings, 'savings');
+  html += renderHoldRow(ASSETS.find(a=>a.id==='cash').color, 'Tiền mặt dự trữ', state.holdings.cash, 'đ', 1, state.holdings.cash, state.rates.cash, 'cash');
+  html += renderHoldRow(ASSETS.find(a=>a.id==='gold').color, 'Vàng', state.holdings.gold, 'chỉ', state.prices.gold, state.holdings.gold * state.prices.gold, state.rates.gold, 'gold');
+  html += renderHoldRow(ASSETS.find(a=>a.id==='usd').color, 'USD', state.holdings.usd, '$', state.prices.usd, state.holdings.usd * state.prices.usd, state.rates.usd, 'usd');
+  
+  TICKERS.forEach(t => {
+    html += renderHoldRow(ASSETS.find(a=>a.id==='stocks').color, `<span style="margin-left: 18px; font-family:var(--font-mono)">${t}</span>`, state.holdings.stocks[t], 'cp', state.prices.stocks[t], state.holdings.stocks[t] * state.prices.stocks[t], state.rates.stocks[t], 'stocks', t);
+  });
+
+  document.getElementById('holdings-tbody').innerHTML = html;
+
+  const calcFV = (pv, rate, yrs) => pv * Math.pow(1 + rate/100, yrs);
+  let htmlFv = '';
+  const renderFvRow = (label, pv, rate) => `
+    <tr>
+      <td>${label}</td>
+      <td class="num">${fmt(pv)}</td>
+      <td class="num">${fmt(calcFV(pv, rate, 5))}</td>
+      <td class="num">${fmt(calcFV(pv, rate, 10))}</td>
+      <td class="num" style="color:var(--accent); font-weight: 600;">${fmt(calcFV(pv, rate, 20))}</td>
+    </tr>
+  `;
+  htmlFv += renderFvRow('Tiền gửi ngân hàng', state.holdings.savings, state.rates.savings);
+  htmlFv += renderFvRow('Vàng', state.holdings.gold * state.prices.gold, state.rates.gold);
+  htmlFv += renderFvRow('USD', state.holdings.usd * state.prices.usd, state.rates.usd);
+  TICKERS.forEach(t => {
+      htmlFv += renderFvRow(`Cổ phiếu ${t}`, state.holdings.stocks[t] * state.prices.stocks[t], state.rates.stocks[t]);
+  });
+  document.getElementById('future-value-tbody').innerHTML = htmlFv;
+
+  const ctx1 = document.getElementById('chart-holdings-donut').getContext('2d');
+  if(window.holdChart) window.holdChart.destroy();
+  let totalStocksVND = 0; TICKERS.forEach(t => totalStocksVND += state.holdings.stocks[t] * state.prices.stocks[t]);
+
+  window.holdChart = new Chart(ctx1, {
+    type: 'doughnut',
+    data: {
+      labels: ASSETS.map(a => a.label),
+      datasets: [{
+        data: [
+          totalStocksVND || 0.001,
+          state.holdings.savings || 0.001,
+          state.holdings.gold * state.prices.gold || 0.001,
+          state.holdings.usd * state.prices.usd || 0.001,
+          state.holdings.cash || 0.001
+        ],
+        backgroundColor: ASSETS.map(a => a.color),
+        borderWidth: 2, borderColor: '#151D30'
+      }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, cutout: '60%', plugins: { legend: { display: false } } }
+  });
+
+  const years = 20;
+  const labels = Array.from({length: years+1}, (_, i) => `Năm ${i}`);
+  
+  function getProjectedData(startUnit, currentPrice, ratePct) {
+    const data = []; const r = ratePct / 100;
+    for(let i=0; i<=years; i++) { data.push(startUnit * currentPrice * Math.pow(1 + r, i)); }
+    return data;
+  }
+
+  const cSav = ASSETS.find(a=>a.id==='savings').color;
+  const cCas = ASSETS.find(a=>a.id==='cash').color;
+  const cGol = ASSETS.find(a=>a.id==='gold').color;
+  const cUsd = ASSETS.find(a=>a.id==='usd').color;
+  const cSto = ASSETS.find(a=>a.id==='stocks').color;
+
+  const datasets = [
+    { label: 'Ngân hàng', data: getProjectedData(state.holdings.savings, 1, state.rates.savings), backgroundColor: cSav+'80', borderColor: cSav, fill: true, tension: 0.3, pointRadius: 0 },
+    { label: 'Tiền mặt', data: getProjectedData(state.holdings.cash, 1, state.rates.cash), backgroundColor: cCas+'80', borderColor: cCas, fill: true, tension: 0.3, pointRadius: 0 },
+    { label: 'Vàng', data: getProjectedData(state.holdings.gold, state.prices.gold, state.rates.gold), backgroundColor: cGol+'80', borderColor: cGol, fill: true, tension: 0.3, pointRadius: 0 },
+    { label: 'USD', data: getProjectedData(state.holdings.usd, state.prices.usd, state.rates.usd), backgroundColor: cUsd+'80', borderColor: cUsd, fill: true, tension: 0.3, pointRadius: 0 }
+  ];
+
+  TICKERS.forEach(t => {
+    datasets.push({ label: t, data: getProjectedData(state.holdings.stocks[t], state.prices.stocks[t], state.rates.stocks[t]), backgroundColor: cSto+'60', borderColor: cSto, fill: true, tension: 0.3, pointRadius: 0 });
+  });
+
+  const ctx2 = document.getElementById('chart-simulator-line').getContext('2d');
+  if(window.simChart) window.simChart.destroy();
+  window.simChart = new Chart(ctx2, {
+    type: 'line', data: { labels, datasets },
+    options: {
+      responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+      plugins: { tooltip: { callbacks: { label: (ctx) => `${ctx.dataset.label}: ${fmt(ctx.parsed.y)}` } } },
+      scales: { x: { grid: { color: '#2A3B59' } }, y: { stacked: true, grid: { color: '#2A3B59' }, ticks: { callback: v => (v/1e9).toFixed(1) + ' Tỷ' } } }
+    }
+  });
+}
+
+function fetchStockPrices() {
+  toast("Đang lấy dữ liệu từ Vietstock (Mô phỏng)...");
+  setTimeout(() => {
+    TICKERS.forEach(t => {
+       let current = state.prices.stocks[t];
+       let fluctuation = current * (Math.random() * 0.04 - 0.02);
+       state.prices.stocks[t] = Math.round(current + fluctuation);
+    });
+    state.prices.gold = Math.round(state.prices.gold * (1 + (Math.random() * 0.01 - 0.002))); 
+    state.prices.usd = Math.round(state.prices.usd * (1 + (Math.random() * 0.005 - 0.002))); 
+    persist(); renderAll();
+    toast("Đã cập nhật dữ liệu giá Thị trường thành công!");
+  }, 1000);
+}
+
+/* ============================================
+   TRANSACTION MODAL ENGINE
+   ============================================ */
+function openModal(type='income') {
+  document.getElementById('modal-backdrop').classList.add('open');
+  document.getElementById('modal-type').value = type;
+  document.getElementById('modal-date').value = new Date().toISOString().split('T')[0];
+  document.getElementById('modal-amount').value = '';
+  document.getElementById('modal-note').value = '';
+  updateModalCategories();
+}
+function closeModal() { document.getElementById('modal-backdrop').classList.remove('open'); }
+function updateModalCategories() {
+  const type = document.getElementById('modal-type').value;
+  const cats = type === 'income' ? DEFAULT_INCOME_CATS : DEFAULT_EXPENSE_CATS;
+  document.getElementById('modal-category').innerHTML = cats.map(c => `<option value="${c}">${c}</option>`).join('');
+}
+function saveTransaction() {
+  const type = document.getElementById('modal-type').value;
+  const date = document.getElementById('modal-date').value;
+  const category = document.getElementById('modal-category').value;
+  const amount = parseCurrency(document.getElementById('modal-amount').value);
+  const note = document.getElementById('modal-note').value;
+  
+  if(!amount || amount <= 0) return toast("Vui lòng điền số tiền hợp lệ!");
+  
+  state.transactions.push({ id: Date.now(), type, date, category, amount, note });
+  persist(); closeModal(); renderAll(); toast("Giao dịch được ghi nhận!");
+}
+function deleteTx(id) {
+  if(!confirm("Gỡ bỏ giao dịch này?")) return;
+  state.transactions = state.transactions.filter(t => t.id !== id);
+  persist(); renderAll(); toast("Đã gỡ.");
+}
+
+function clearData() {
+  if(!confirm("Hệ thống sẽ dọn sạch MỌI dữ liệu thu chi, bảng phân bổ và danh mục đầu tư. Tiền sẽ quy về 0đ. Có tiếp tục không?")) return;
+  state = {
+    transactions: [],
+    allocationHistory: [], 
+    historicalAllocatedVnd: 0, 
+    prices: { gold: 8200000, usd: 25450, savings: 1, cash: 1, stocks: { FPT: 135000, HPG: 31000, MWG: 62000, VCB: 92000, MBB: 24500 } },
+    rates: { gold: 8, usd: 3, savings: 6, cash: 0, stocks: { FPT: 15, HPG: 12, MWG: 10, VCB: 10, MBB: 12 } },
+    holdings: { gold: 0, usd: 0, savings: 0, cash: 0, stocks: { FPT: 0, HPG: 0, MWG: 0, VCB: 0, MBB: 0 } },
+    currentAlloc: { gold: 0, usd: 0, savings: 0, cash: 0, stocksTotal: 0, stocks: { FPT: 0, HPG: 0, MWG: 0, VCB: 0, MBB: 0 } }
+  };
+  persist(); 
+  renderAll();
+  toast("Đã reset toàn bộ hệ thống về 0đ thành công!");
+}
+
+renderAll();
+</script>
+</body>
+</html>
